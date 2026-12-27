@@ -1,0 +1,60 @@
+name: 核验 Windows 内测包
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 要核验的发行标签，如 v0.1.3
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: 下载本次发行的安装包和校验文件
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]{1,8}\.[0-9]{1,8}\.[0-9]{1,8}$ ]]
+          exe="KaoeBuddy-${TAG#v}-win-x64.exe"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -p "$exe" -p windows-x64.json -p SHA256SUMS.txt
+      - name: 验证发布签名、版本、大小与两种摘要
+        env:
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+        run: |
+          node <<'NODE'
+          const { readFileSync } = require('node:fs')
+          const { verify, createHash } = require('node:crypto')
+          const assert = require('node:assert/strict')
+          const key = `-----BEGIN PUBLIC KEY-----
+          MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAoRCCASF0gJUsO0rRdJ0Y
+          4v/CZyxfZ8Leg7BlC+EblriuA53fbkMB2iogzbcfOm14z8WNxM8UkW8H+7DqyjNK
+          E171Y6nUOZ2KffC1aLCJZwH5K5wx6HqRnpB5zRbagd+Dk2nadocXnms5RRv7Zpz1
+          oeIgDNde3awbfTPa2fitMuGXgyTEqhdowRo6YU6gaq0pUeJRH3CqH5bLnbTs5e1R
+          fFnjE32dj5crwdq3eb8FoXCK69d2Xrq3oAL0h1mtz+q7o4YytCENNYycjPgOgHbs
+          Hdm67bTp+CFFdpDbkpPc2e5/7mwu04Pe0FSh1nvKtU+3+s+5kTb01noPv1ls3sBB
+          wKMRuw7GwjvQjokaAxOQ04Bg2qNkraVZo5+eoU1hCkiLarY69K/BkJxAqjSfjNdN
+          ECYYJROPAAm4qQr9vugF4NB3rtAlWDzRgj5ZTskTCpoT7xSbsuxkBYIz2bOdMEiY
+          gx/5scEzMJsBXfj5gP7jNz0MDNh8oL6lneKuN1HX3SNFAgMBAAE=
+          -----END PUBLIC KEY-----`
+          const { payload, signature } = JSON.parse(readFileSync('windows-x64.json'))
+          assert(verify('sha256', Buffer.from(payload), key, Buffer.from(signature, 'base64')))
+          const release = JSON.parse(payload)
+          assert.equal(release.product, 'com.kaoe.buddy')
+          assert.equal(release.channel, 'windows-x64-v1')
+          assert.equal('v' + release.version, process.env.TAG)
+          assert(release.mirrors.includes('github'))
+          const name = 'KaoeBuddy-' + release.version + '-win-x64.exe'
+          const file = readFileSync(name)
+          assert.equal(file.length, release.size)
+          assert.equal(createHash('sha512').update(file).digest('base64'), release.sha512)
+          const sha256 = createHash('sha256').update(file).digest('hex')
+          assert.equal(readFileSync('SHA256SUMS.txt','utf8').trim(), sha256 + '  ' + name)
+          console.log(name, file.length, sha256)
+          NODE
