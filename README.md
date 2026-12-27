@@ -4,7 +4,9 @@
 
 ## 下载安装
 
-[国内下载 Windows 版](https://gitee.com/L-kyle/kaoebuddy-releases/releases/download/v0.1.3/KaoeBuddy-0.1.3-win-x64.exe) · [备用下载](https://github.com/kyle-Liuu/KaoeBuddy-Releases/releases/download/v0.1.3/KaoeBuddy-0.1.3-win-x64.exe) · 0.1.3 · 94.81 MiB
+[科义伴介绍、演示和最新版下载](https://kyt.kaoe-robot.cn/downloads/kaoebuddy/)
+
+[国内下载 Windows 版](https://gitee.com/L-kyle/kaoebuddy-releases/releases/download/v0.1.8/KaoeBuddy-0.1.8-win-x64.exe) · [备用下载](https://github.com/kyle-Liuu/KaoeBuddy-Releases/releases/download/v0.1.8/KaoeBuddy-0.1.8-win-x64.exe) · 0.1.8 · 94.75 MiB
 
 进入 [Gitee 发行版](https://gitee.com/L-kyle/kaoebuddy-releases/releases) 或 [GitHub Releases](https://github.com/kyle-Liuu/KaoeBuddy-Releases/releases)，选择对应版本下以 `win-x64.exe` 结尾的文件。无需下载源码压缩包。
 
@@ -17,7 +19,7 @@
 在下载目录打开 PowerShell，将文件名换成实际版本后运行以下命令。
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath .\KaoeBuddy-0.1.3-win-x64.exe
+Get-FileHash -Algorithm SHA256 -LiteralPath .\KaoeBuddy-0.1.8-win-x64.exe
 ```
 
 自 0.1.3 起，Windows 内测版使用内置公钥验证更新清单。应用内的更新校验与 Windows 发布者认证相互独立。
