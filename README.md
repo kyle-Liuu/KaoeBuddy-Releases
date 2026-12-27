@@ -4,6 +4,8 @@
 
 ## 下载安装
 
+[国内下载 Windows 版](https://gitee.com/L-kyle/kaoebuddy-releases/releases/download/v0.1.3/KaoeBuddy-0.1.3-win-x64.exe) · [备用下载](https://github.com/kyle-Liuu/KaoeBuddy-Releases/releases/download/v0.1.3/KaoeBuddy-0.1.3-win-x64.exe) · 0.1.3 · 94.81 MiB
+
 进入 [Gitee 发行版](https://gitee.com/L-kyle/kaoebuddy-releases/releases) 或 [GitHub Releases](https://github.com/kyle-Liuu/KaoeBuddy-Releases/releases)，选择对应版本下以 `win-x64.exe` 结尾的文件。无需下载源码压缩包。
 
 首次安装和从 0.1.2 或更早版升级时，请先保存工作并从托盘退出科义伴。运行安装包，升级时沿用原目录。个人设置和灵感箱保留在本机。
