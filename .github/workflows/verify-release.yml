@@ -13,7 +13,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 15
     steps:
       - name: 下载本次发行的安装包和校验文件
         env:
@@ -25,6 +25,7 @@ jobs:
           exe="KaoeBuddy-${TAG#v}-win-x64.exe"
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -p "$exe" -p windows-x64.json -p SHA256SUMS.txt
       - name: 验证发布签名、版本、大小与两种摘要
+        id: verified
         env:
           TAG: ${{ inputs.tag || github.event.release.tag_name }}
         run: |
@@ -49,12 +50,48 @@ jobs:
           assert.equal(release.product, 'com.kaoe.buddy')
           assert.equal(release.channel, 'windows-x64-v1')
           assert.equal('v' + release.version, process.env.TAG)
-          assert(release.mirrors.includes('github'))
+          assert(['["github"]', '["gitee","github"]'].includes(JSON.stringify(release.mirrors)))
+          assert(release.useCdn === undefined || typeof release.useCdn === 'boolean')
+          assert(Number.isSafeInteger(release.size) && release.size > 0 && release.size <= 512 * 1024 * 1024)
+          if (release.mirrors.includes('gitee')) assert(release.size <= 100000000)
+          assert(Number.isFinite(Date.parse(release.releaseDate)))
           const name = 'KaoeBuddy-' + release.version + '-win-x64.exe'
           const file = readFileSync(name)
           assert.equal(file.length, release.size)
           assert.equal(createHash('sha512').update(file).digest('base64'), release.sha512)
           const sha256 = createHash('sha256').update(file).digest('hex')
           assert.equal(readFileSync('SHA256SUMS.txt','utf8').trim(), sha256 + '  ' + name)
+          require('node:fs').appendFileSync(process.env.GITHUB_OUTPUT, 'cdn=' + (release.useCdn === true) + '\n')
           console.log(name, file.length, sha256)
           NODE
+      - name: 上传至独立下载域名并匿名回读校验
+        if: steps.verified.outputs.cdn == 'true' && github.ref_protected == true
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_EC2_METADATA_DISABLED: "true"
+          R2_ACCOUNT_ID: ${{ vars.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          [[ "$R2_ACCOUNT_ID" =~ ^[a-f0-9]{32}$ && "$R2_BUCKET" =~ ^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$ ]]
+          [[ -n "$AWS_ACCESS_KEY_ID" && -n "$AWS_SECRET_ACCESS_KEY" ]]
+          exe="KaoeBuddy-${TAG#v}-win-x64.exe"
+          object="kaoebuddy/$TAG/$exe"
+          if ! aws s3api put-object --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com" \
+            --bucket "$R2_BUCKET" --key "$object" --body "$exe" --if-none-match '*' \
+            --content-type application/octet-stream --content-disposition "attachment; filename=\"$exe\"" \
+            --cache-control 'public, max-age=31536000, immutable' --no-cli-pager 2>upload-error; then
+            grep -q 'PreconditionFailed' upload-error || { echo '上传未成功，保留原更新清单'; exit 1; }
+          fi
+          unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
+          curl --fail --silent --show-error --proto '=https' --max-time 300 --retry 2 \
+            --max-filesize "$(stat -c %s "$exe")" "https://dl.kaoe-robot.cn/$object" -o readback.exe
+          cmp -s readback.exe "$exe"
+      - name: 阻止未保护的引用启用对象存储
+        if: steps.verified.outputs.cdn == 'true' && github.ref_protected != true
+        run: |
+          echo '请从受保护的默认分支手动运行，或使用受保护的发行标签'
+          exit 1
